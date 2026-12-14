@@ -1,0 +1,9 @@
+build/
+*.vpk
+*.velf
+*.self
+eboot.bin
+# never commit game data
+KingdomRush/
+*.apk
+*.xapk
