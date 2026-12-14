@@ -105,4 +105,15 @@ Ironhide. No game assets or code are distributed here; you must own the game.
 ## License
 
 Port code (`source/`, `overlay/`, `nodata/`, `tools/`): MIT, see [LICENSE](LICENSE).
-`vendor/love`: zlib license. `vendor/vitaGL`: see its repository.
+
+Third-party components:
+
+| Component | License | Notes |
+| --- | --- | --- |
+| LÖVE 0.10.2 (`vendor/love`) | zlib | Modified for PS Vita; every change is marked `LOVE_VITA` |
+| vitaGL (`vendor/vitaGL`, submodule) | LGPL-3.0 | Unmodified, built from source |
+| OpenAL Soft, mpg123 (VitaSDK) | LGPL-2.1 | Statically linked; the full source and build system of this port are published here, so the VPK can be rebuilt and relinked against modified versions of these libraries |
+| SDL2, PhysicsFS, zlib | zlib | |
+| LuaJIT | MIT | |
+| FreeType | FreeType License | Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved. |
+| libpng, libogg, libvorbis, libtheora, libmodplug | libpng / BSD / public domain | |
