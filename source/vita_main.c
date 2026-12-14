@@ -13,7 +13,7 @@ void vita_trace(const char *msg) {
     if (fd >= 0) { sceIoWrite(fd, msg, strlen(msg)); sceIoWrite(fd, "\n", 1); sceIoClose(fd); }
 }
 
-int _newlib_heap_size_user = 144 * 1024 * 1024;
+int _newlib_heap_size_user = 112 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 1 * 1024 * 1024;
 
 __attribute__((constructor)) static void vita_early_init(void) {
@@ -138,3 +138,53 @@ __attribute__((constructor)) static void vita_decode_init(void) {
 }
 void vita_decode_begin(void) { if (decode_sema >= 0) sceKernelWaitSema(decode_sema, 1, NULL); }
 void vita_decode_end(void) { if (decode_sema >= 0) sceKernelSignalSema(decode_sema, 1); }
+
+/* Large image buffers (>= 1 MB) live in their own memory blocks instead of the
+ * newlib heap, so loading many 2048x2048 atlases cannot fragment the heap. */
+#include <psp2/kernel/sysmem.h>
+#define BIG_MAX 32
+static struct { void *p; SceUID uid; } big_blocks[BIG_MAX];
+static SceUID big_lock = -1;
+__attribute__((constructor)) static void vita_big_init(void) {
+    big_lock = sceKernelCreateMutex("love_big", 0, 0, NULL);
+}
+void *vita_big_alloc(size_t size) {
+    if (size < 1024 * 1024)
+        return NULL;
+    size_t sz = (size + 0xFFF) & ~(size_t)0xFFF;
+    SceUID uid = sceKernelAllocMemBlock("love_img", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, sz, NULL);
+    if (uid < 0)
+        return NULL;
+    void *base = NULL;
+    sceKernelGetMemBlockBase(uid, &base);
+    sceKernelLockMutex(big_lock, 1, NULL);
+    for (int i = 0; i < BIG_MAX; i++) {
+        if (!big_blocks[i].p) {
+            big_blocks[i].p = base;
+            big_blocks[i].uid = uid;
+            sceKernelUnlockMutex(big_lock, 1);
+            return base;
+        }
+    }
+    sceKernelUnlockMutex(big_lock, 1);
+    sceKernelFreeMemBlock(uid);
+    return NULL;
+}
+int vita_big_free(void *p) {
+    if (!p)
+        return 0;
+    SceUID uid = -1;
+    sceKernelLockMutex(big_lock, 1, NULL);
+    for (int i = 0; i < BIG_MAX; i++) {
+        if (big_blocks[i].p == p) {
+            uid = big_blocks[i].uid;
+            big_blocks[i].p = NULL;
+            break;
+        }
+    }
+    sceKernelUnlockMutex(big_lock, 1);
+    if (uid < 0)
+        return 0;
+    sceKernelFreeMemBlock(uid);
+    return 1;
+}

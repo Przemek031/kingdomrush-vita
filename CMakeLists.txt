@@ -6,7 +6,7 @@ project(kingdomrush C CXX)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "Kingdom Rush")
 set(VITA_TITLEID  "KRSH00001")
-set(VITA_VERSION  "01.02")
+set(VITA_VERSION  "01.03")
 
 set(L ${CMAKE_SOURCE_DIR}/vendor/love/src)
 set(VGL ${CMAKE_SOURCE_DIR}/vendor/vitaGL)

@@ -10,13 +10,13 @@ taken from your own copy of the game. No game files are included.
 
 ## Status
 
-**Playable.** Tested on a physical PS Vita: menus, the world map, upgrades and the first levels work
-with touch controls.
+**Playable.** Tested on a physical PS Vita: menus, the world map, upgrades, encyclopedia and levels
+work with touch controls.
 
 | Feature | Status |
 | --- | --- |
 | Menus, map, upgrades, encyclopedia | ✅ |
-| Levels / gameplay | ✅ (first levels tested) |
+| Levels / gameplay | ✅ |
 | Touch controls | ✅ |
 | Music and sound | ✅ |
 | Saves | ✅ `ux0:data/KingdomRush/save` |

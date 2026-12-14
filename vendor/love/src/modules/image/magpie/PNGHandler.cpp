@@ -36,6 +36,8 @@
 #include <malloc.h>
 #include <SDL.h>
 extern "C" void vita_trace(const char *);
+extern "C" void *vita_big_alloc(size_t size);
+extern "C" int vita_big_free(void *p);
 #endif
 
 // zlib
@@ -196,7 +198,8 @@ static bool vitaDecodePNG(const unsigned char *indata, size_t insize, PNGHandler
 	png_bytep *volatile rows = nullptr;
 	if (!info || setjmp(png_jmpbuf(png)))
 	{
-		free(out);
+		if (out && !vita_big_free(out))
+			free(out);
 		free(rows);
 		png_destroy_read_struct(&png, info ? &info : nullptr, nullptr);
 		if (!err[0])
@@ -233,7 +236,12 @@ static bool vitaDecodePNG(const unsigned char *indata, size_t insize, PNGHandler
 		png_error(png, err);
 	}
 
-	out = (unsigned char *) malloc((size_t) w * h * 4);
+	// Big pixel buffers come from their own kernel memory blocks so they do
+	// not fragment the main heap (which made 16 MB allocations fail after a
+	// few levels even with 70+ MB free).
+	out = (unsigned char *) vita_big_alloc((size_t) w * h * 4);
+	if (!out)
+		out = (unsigned char *) malloc((size_t) w * h * 4);
 	rows = (png_bytep *) malloc(sizeof(png_bytep) * h);
 	if (!out || !rows)
 	{
@@ -343,6 +351,10 @@ PNGHandler::EncodedImage PNGHandler::encode(const DecodedImage &img, ImageData::
 void PNGHandler::free(unsigned char *mem)
 {
 	// LodePNG uses malloc, realloc, and free.
+#ifdef LOVE_VITA
+	if (mem && vita_big_free(mem))
+		return;
+#endif
 	if (mem)
 		::free(mem);
 }

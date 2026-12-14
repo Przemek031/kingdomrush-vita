@@ -30,7 +30,7 @@ SDL_GLContext vita_GL_CreateContext(SDL_Window *w) {
     vita_trace("gl create");
     if (!gl_ready) {
         /* 16 MB of GXM pool in RAM; textures go to the rest of main memory */
-        vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+        vglInitExtended(0, 960, 544, 48 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
         glHint(GL_TEXTURE_COMPRESSION_HINT, GL_FASTEST); /* fast DXT5 on upload */
         gl_ready = 1;
         vita_trace("gl ready");
