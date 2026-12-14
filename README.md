@@ -80,7 +80,7 @@ Requirements: [VitaSDK](https://vitasdk.org) (with SDL2, LuaJIT, OpenAL, PhysFS,
 libvorbis/ogg/theora, mpg123, modplug packages), CMake 3.5+, Python 3.
 
 ```
-git clone --recursive https://github.com/<user>/kingdomrush-vita
+git clone --recursive https://github.com/Przemek031/kingdomrush-vita
 cd kingdomrush-vita
 cmake -S . -B build
 cmake --build build -j8
