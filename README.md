@@ -21,7 +21,7 @@ Portuguese, Russian, Japanese, Korean, Chinese; other languages fall back to Eng
 | Touch controls | ✅ |
 | Music and sound | ✅ |
 | Saves | ✅ `ux0:data/KingdomRush/save` |
-| Shader effects (glow, outline, tint) | ❌ disabled |
+| Shader effects (glow, outline, tint) | ✅ |
 | Google services (sign-in, cloud, purchases, ads) | ❌ not available |
 
 ## Requirements
@@ -61,7 +61,8 @@ ux0:data/KingdomRush/
 
 ## Known Issues
 
-- The game's pixel shaders fail to compile with the Vita shader compiler, so those effects are skipped.
+- The text effects (outline, glow, colour bands, soft edge) use Vita versions of the game's shaders with a
+  fixed sampling grid, so they can look slightly different from the phone version.
 - Big textures are compressed to DXT5 when loaded so they fit into Vita memory (small quality loss).
 - The first start and level loading take a few seconds longer than on a phone.
 
@@ -75,7 +76,10 @@ ux0:data/KingdomRush/
 - `source/` — Vita glue: SDL2 ↔ vitaGL context, touch reader, heap/clock setup, small libc stubs.
 - `overlay/` — packed into the VPK and mounted on top of the game files: switches off Android-only
   platform services and replaces the Android JNI bridge with a stub that reports the Vita system
-  language. The game files stay untouched.
+  language. It also holds Vita versions of the text effect shaders (`_assets/all-phone/shaders`):
+  the originals size their sampling loops from uniforms, which the Vita shader compiler cannot build,
+  and one failed compile leaves the compiler unusable for every later shader. The game files stay
+  untouched.
 - `nodata/` — screen shown when the game data is missing.
 - `tools/kr_extract.py` — copies the needed files out of the APK/XAPK.
 

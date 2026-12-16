@@ -58,5 +58,9 @@ vita_create_vpk(${PROJECT_NAME}.vpk ${VITA_TITLEID} eboot.bin VERSION ${VITA_VER
   FILE overlay/features.lua overlay/features.lua
   FILE overlay/jni_android.lua overlay/jni_android.lua
   FILE overlay/jni_android.lua overlay/all-phone/jni_android.lua
+  FILE overlay/_assets/all-phone/shaders/p_bands.c overlay/_assets/all-phone/shaders/p_bands.c
+  FILE overlay/_assets/all-phone/shaders/p_edge_blur.c overlay/_assets/all-phone/shaders/p_edge_blur.c
+  FILE overlay/_assets/all-phone/shaders/p_glow.c overlay/_assets/all-phone/shaders/p_glow.c
+  FILE overlay/_assets/all-phone/shaders/p_outline.c overlay/_assets/all-phone/shaders/p_outline.c
   FILE nodata/conf.lua nodata/conf.lua
   FILE nodata/main.lua nodata/main.lua)
