@@ -129,6 +129,10 @@ static void get_app_arguments(int argc, char **argv, int &new_argc, char **&new_
 
 #endif // LOVE_LEGENDARY_APP_ARGV_HACK
 
+#ifdef LOVE_VITA
+extern "C" const char *vita_get_locale(void);
+#endif
+
 static int love_preload(lua_State *L, lua_CFunction f, const char *name)
 {
 	lua_getglobal(L, "package");
@@ -199,6 +203,10 @@ static DoneAction runlove(int argc, char **argv, int &retval)
 	// Create the virtual machine.
 	lua_State *L = luaL_newstate();
 	luaL_openlibs(L);
+#ifdef LOVE_VITA
+	lua_pushstring(L, vita_get_locale());
+	lua_setglobal(L, "VITA_LOCALE");
+#endif
 
 #ifdef LOVE_ANDROID
 	luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE| LUAJIT_MODE_OFF);
@@ -280,6 +288,7 @@ static DoneAction runlove(int argc, char **argv, int &retval)
 
 #ifdef LOVE_VITA
 extern "C" void vita_trace(const char *);
+extern "C" void vita_set_locale_env(void);
 #endif
 
 int main(int argc, char **argv)
@@ -296,6 +305,7 @@ int main(int argc, char **argv)
 
 #ifdef LOVE_VITA
 	vita_trace("main start");
+	vita_set_locale_env();
 	// No command line on the Vita: log to a file and point at the game folder.
 	freopen("ux0:data/KingdomRush/stdout.txt", "w", stdout);
 	freopen("ux0:data/KingdomRush/stderr.txt", "w", stderr);

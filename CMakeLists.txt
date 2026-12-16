@@ -6,7 +6,7 @@ project(kingdomrush C CXX)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "Kingdom Rush")
 set(VITA_TITLEID  "KRSH00001")
-set(VITA_VERSION  "01.03")
+set(VITA_VERSION  "01.10")
 
 set(L ${CMAKE_SOURCE_DIR}/vendor/love/src)
 set(VGL ${CMAKE_SOURCE_DIR}/vendor/vitaGL)
@@ -17,7 +17,7 @@ file(GLOB_RECURSE LOVE_SRC
 list(APPEND LOVE_SRC ${L}/love.cpp)
 list(FILTER LOVE_SRC EXCLUDE REGEX "wsocket\\.c$|/luasocket/libluasocket/(unix|serial)\\.c$|/libraries/(enet|luasocket)/|/android\\.cpp$|/ios\\.mm$|/macosx\\.mm$")
 
-add_executable(${PROJECT_NAME} ${LOVE_SRC} source/vita_sdlgl.c source/vita_main.c source/vita_stubs.c)
+add_executable(${PROJECT_NAME} ${LOVE_SRC} source/vita_sdlgl.c source/vita_main.c source/vita_stubs.c source/vita_alloc.c)
 target_include_directories(${PROJECT_NAME} PRIVATE
   ${L} ${L}/modules ${L}/libraries
   ${VGL}/source
@@ -36,10 +36,15 @@ target_link_libraries(${PROJECT_NAME}
   SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub SceAudioIn_stub
   SceSysmodule_stub ScePower_stub SceAppUtil_stub SceAppMgr_stub SceCommonDialog_stub SceHid_stub SceMotion_stub
   SceIme_stub SceNet_stub SceNetCtl_stub SceRtc_stub SceIofilemgr_stub SceLibKernel_stub SceKernelThreadMgr_stub)
+# Large allocations go to their own memory blocks (source/vita_alloc.c).
+set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS
+  "-Wl,--wrap=malloc,--wrap=free,--wrap=calloc,--wrap=realloc,--wrap=memalign")
 # vitaGL (git submodule) is built with its own Makefile.
 # HAVE_GC_ON_FINISH: free texture staging memory on glFinish (needed for level loading).
+# HAVE_WRAPPED_ALLOCATORS: vitaGL keeps its GPU buffers in the GPU-mapped heap
+# (it calls __real_malloc), since malloc itself is wrapped by source/vita_alloc.c.
 add_custom_command(OUTPUT ${VGL}/libvitaGL.a
-  COMMAND make -C ${VGL} HAVE_GC_ON_FINISH=1
+  COMMAND make -C ${VGL} HAVE_GC_ON_FINISH=1 HAVE_WRAPPED_ALLOCATORS=1
   COMMENT "Building vitaGL")
 add_custom_target(vitagl DEPENDS ${VGL}/libvitaGL.a)
 add_dependencies(${PROJECT_NAME} vitagl)

@@ -11,7 +11,8 @@ taken from your own copy of the game. No game files are included.
 ## Status
 
 **Playable.** Tested on a physical PS Vita: menus, the world map, upgrades, encyclopedia and levels
-work with touch controls.
+work with touch controls. The game follows the Vita system language (English, French, Spanish, German,
+Portuguese, Russian, Japanese, Korean, Chinese; other languages fall back to English).
 
 | Feature | Status |
 | --- | --- |
@@ -68,9 +69,13 @@ ux0:data/KingdomRush/
 
 - `vendor/love` — LÖVE 0.10.2 with PS Vita changes (all marked with `LOVE_VITA`): paths, touch input,
   thread stack sizes, PNG decoding with libpng, DXT5 texture upload, freeing decoded images after upload.
+- `source/vita_alloc.c` — every allocation of 1 MB or more gets its own kernel memory block, so loading
+  many levels in a row cannot fragment the heap (vitaGL is built with `HAVE_WRAPPED_ALLOCATORS=1` so its
+  GPU buffers stay in the GPU-mapped heap).
 - `source/` — Vita glue: SDL2 ↔ vitaGL context, touch reader, heap/clock setup, small libc stubs.
 - `overlay/` — packed into the VPK and mounted on top of the game files: switches off Android-only
-  platform services and replaces the Android JNI bridge with a stub. The game files stay untouched.
+  platform services and replaces the Android JNI bridge with a stub that reports the Vita system
+  language. The game files stay untouched.
 - `nodata/` — screen shown when the game data is missing.
 - `tools/kr_extract.py` — copies the needed files out of the APK/XAPK.
 

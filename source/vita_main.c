@@ -4,6 +4,7 @@
 #include <psp2/sysmodule.h>
 #include <psp2/power.h>
 #include <psp2/apputil.h>
+#include <psp2/system_param.h>
 #include <sys/stat.h>
 #include <string.h>
 #include <psp2/io/fcntl.h>
@@ -13,7 +14,30 @@ void vita_trace(const char *msg) {
     if (fd >= 0) { sceIoWrite(fd, msg, strlen(msg)); sceIoWrite(fd, "\n", 1); sceIoClose(fd); }
 }
 
-int _newlib_heap_size_user = 112 * 1024 * 1024;
+/* System language -> the "ll_RR" locale the game asks its Android bridge for.
+ * LuaJIT has no os.getenv on the Vita, so love.cpp hands it to Lua as the
+ * global VITA_LOCALE. */
+static const char *vita_locale = "en_US";
+const char *vita_get_locale(void) { return vita_locale; }
+void vita_set_locale_env(void) {
+    static const char *names[] = {
+        "ja_JP", "en_US", "fr_FR", "es_ES", "de_DE", "it_IT", "nl_NL", "pt_PT",
+        "ru_RU", "ko_KR", "zh_TW", "zh_CN", "fi_FI", "sv_SE", "da_DK", "nb_NO",
+        "pl_PL", "pt_BR", "en_GB", "tr_TR" };
+    SceAppUtilInitParam init; SceAppUtilBootParam boot;
+    memset(&init, 0, sizeof(init)); memset(&boot, 0, sizeof(boot));
+    int r_init = sceAppUtilInit(&init, &boot);
+    int lang = -1;
+    int r_get = sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_LANG, &lang);
+    char msg[96];
+    snprintf(msg, sizeof(msg), "locale: init %08x get %08x lang %d", r_init, r_get, lang);
+    vita_trace(msg);
+    if (r_get < 0 || lang < 0 || lang >= (int)(sizeof(names) / sizeof(names[0])))
+        lang = 1;
+    vita_locale = names[lang];
+}
+
+int _newlib_heap_size_user = 80 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 1 * 1024 * 1024;
 
 __attribute__((constructor)) static void vita_early_init(void) {
@@ -143,16 +167,43 @@ void vita_decode_end(void) { if (decode_sema >= 0) sceKernelSignalSema(decode_se
  * newlib heap, so loading many 2048x2048 atlases cannot fragment the heap. */
 #include <psp2/kernel/sysmem.h>
 #define BIG_MAX 32
-static struct { void *p; SceUID uid; } big_blocks[BIG_MAX];
+static struct { void *p; SceUID uid; size_t size; } big_blocks[BIG_MAX];
 static SceUID big_lock = -1;
 __attribute__((constructor)) static void vita_big_init(void) {
     big_lock = sceKernelCreateMutex("love_big", 0, 0, NULL);
+}
+/* Loader threads can decode atlases faster than the main thread uploads them;
+ * every decoded atlas waiting for upload holds up to 16 MB. Off the main thread,
+ * wait (bounded) while too much is waiting or kernel memory is short. */
+#define BIG_BUDGET (28 * 1024 * 1024)
+static SceUID main_thread_id = -1;
+__attribute__((constructor)) static void vita_main_thread_init(void) {
+    main_thread_id = sceKernelGetThreadId();
+}
+static size_t big_in_use(void) {
+    size_t total = 0;
+    sceKernelLockMutex(big_lock, 1, NULL);
+    for (int i = 0; i < BIG_MAX; i++)
+        if (big_blocks[i].p)
+            total += big_blocks[i].size;
+    sceKernelUnlockMutex(big_lock, 1);
+    return total;
 }
 void *vita_big_alloc(size_t size) {
     if (size < 1024 * 1024)
         return NULL;
     size_t sz = (size + 0xFFF) & ~(size_t)0xFFF;
-    SceUID uid = sceKernelAllocMemBlock("love_img", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, sz, NULL);
+    int may_wait = sceKernelGetThreadId() != main_thread_id;
+    SceUID uid = -1;
+    for (int tries = 0; ; tries++) {
+        size_t used = big_in_use();
+        if (!may_wait || tries >= 150 || used == 0 || used + sz <= BIG_BUDGET) {
+            uid = sceKernelAllocMemBlock("love_img", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, sz, NULL);
+            if (uid >= 0 || !may_wait || tries >= 150 || used == 0)
+                break;
+        }
+        sceKernelDelayThread(10 * 1000); /* up to 1.5 s in total */
+    }
     if (uid < 0)
         return NULL;
     void *base = NULL;
@@ -162,6 +213,7 @@ void *vita_big_alloc(size_t size) {
         if (!big_blocks[i].p) {
             big_blocks[i].p = base;
             big_blocks[i].uid = uid;
+            big_blocks[i].size = sz;
             sceKernelUnlockMutex(big_lock, 1);
             return base;
         }
@@ -169,6 +221,23 @@ void *vita_big_alloc(size_t size) {
     sceKernelUnlockMutex(big_lock, 1);
     sceKernelFreeMemBlock(uid);
     return NULL;
+}
+/* Diagnostics for a failed decode: big blocks held and free kernel memory. */
+void vita_big_stats(char *buf, int len) {
+    int n = 0; size_t total = 0;
+    sceKernelLockMutex(big_lock, 1, NULL);
+    for (int i = 0; i < BIG_MAX; i++) {
+        if (big_blocks[i].p) {
+            SceKernelMemBlockInfo info; memset(&info, 0, sizeof(info)); info.size = sizeof(info);
+            if (sceKernelGetMemBlockInfoByAddr(big_blocks[i].p, &info) >= 0) total += info.mappedSize;
+            n++;
+        }
+    }
+    sceKernelUnlockMutex(big_lock, 1);
+    SceKernelFreeMemorySizeInfo fm; memset(&fm, 0, sizeof(fm)); fm.size = sizeof(fm);
+    sceKernelGetFreeMemorySize(&fm);
+    snprintf(buf, len, "big blocks %d (%d MB); kernel free user %d cdram %d phycont %d MB",
+             n, (int)(total >> 20), fm.size_user >> 20, fm.size_cdram >> 20, fm.size_phycont >> 20);
 }
 int vita_big_free(void *p) {
     if (!p)

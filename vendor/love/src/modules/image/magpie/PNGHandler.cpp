@@ -38,6 +38,7 @@
 extern "C" void vita_trace(const char *);
 extern "C" void *vita_big_alloc(size_t size);
 extern "C" int vita_big_free(void *p);
+extern "C" void vita_big_stats(char *buf, int len);
 #endif
 
 // zlib
@@ -281,6 +282,8 @@ PNGHandler::DecodedImage PNGHandler::decode(love::filesystem::FileData *fdata)
 			char msg[200];
 			snprintf(msg, sizeof(msg), "png decode failed (%s) try %d; heap arena %d used %d free %d MB",
 			         err, attempt, (int)(mi.arena >> 20), (int)(mi.uordblks >> 20), (int)(mi.fordblks >> 20));
+			vita_trace(msg);
+			vita_big_stats(msg, sizeof(msg));
 			vita_trace(msg);
 			if (strcmp(err, "memory allocation failed") != 0)
 				break;
